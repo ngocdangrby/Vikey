@@ -21,13 +21,19 @@ object Settings {
     const val LANGUAGE = "Language"
     const val DID_ONBOARD = "didOnboard"
     const val EMOJI_TONE = "emojiTone"
+    const val KEY_HEIGHT = "KeyHeightPercent"     // Int: key height in % of the system keyboard's (80…130)
+    const val BOTTOM_PADDING = "BottomPaddingDp"  // Int: extra space under the keys in dp (0…48)
+    const val SHOW_GLOBE = "ShowGlobeKey"         // the next-keyboard key (when another keyboard is enabled)
+    const val SHOW_LANGUAGE_KEY = "ShowLanguageKey"  // the VI/EN key; holding the space bar switches either way
 
     val defaults = mapOf(
         AUTO_SWITCH to true, PAUSE_AFTER_MANUAL to true, MODERN_ORTHOGRAPHY to true, SPELLING to true,
         RESTORE_IF_INVALID to true, ENGLISH_FOR_WEB_FIELDS to true, AUTO_CAPITALIZE to true, DOUBLE_SPACE_PERIOD to true,
-        HAPTICS to true, DIAGNOSTICS to false, SUGGESTIONS to true, AUTO_CORRECT to true,
+        HAPTICS to true, DIAGNOSTICS to false, SUGGESTIONS to true, AUTO_CORRECT to true, SHOW_GLOBE to true, SHOW_LANGUAGE_KEY to true,
     )
 
     fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("vikey", Context.MODE_PRIVATE)
     fun bool(c: Context, key: String) = prefs(c).getBoolean(key, defaults[key] ?: false)
+    fun keyHeight(c: Context) = prefs(c).getInt(KEY_HEIGHT, 100).coerceIn(80, 130)
+    fun bottomPadding(c: Context) = prefs(c).getInt(BOTTOM_PADDING, 0).coerceIn(0, 48)
 }

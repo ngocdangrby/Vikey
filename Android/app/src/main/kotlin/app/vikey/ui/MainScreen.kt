@@ -57,6 +57,10 @@ fun MainScreen(onReviewOnboarding: () -> Unit, onAcknowledgements: () -> Unit) {
     var diagnostics by remember { pref(Settings.DIAGNOSTICS) }
     var suggestions by remember { pref(Settings.SUGGESTIONS) }
     var autoCorrect by remember { pref(Settings.AUTO_CORRECT) }
+    var showGlobe by remember { pref(Settings.SHOW_GLOBE) }
+    var showLanguageKey by remember { pref(Settings.SHOW_LANGUAGE_KEY) }
+    var keyHeight by remember { mutableStateOf(Settings.keyHeight(ctx).toFloat()) }
+    var bottomPadding by remember { mutableStateOf(Settings.bottomPadding(ctx).toFloat()) }
     fun save(key: String, v: Boolean) = prefs.edit().putBoolean(key, v).apply()
     var added by remember { mutableStateOf(KeyboardStatus.isAdded(ctx)) }
     var selected by remember { mutableStateOf(KeyboardStatus.isSelected(ctx)) }
@@ -153,6 +157,19 @@ fun MainScreen(onReviewOnboarding: () -> Unit, onAcknowledgements: () -> Unit) {
             Spacer(Modifier.height(16.dp))
         }
         item {
+            SectionTitle(stringResource(R.string.sec_layout))
+            Card {
+                SliderRow(R.string.key_height, R.string.key_height_tip, "${keyHeight.toInt()}%", keyHeight, 80f..130f, steps = 9,
+                    onChange = { keyHeight = it }) { prefs.edit().putInt(Settings.KEY_HEIGHT, keyHeight.toInt()).apply() }
+                SliderRow(R.string.bottom_padding, R.string.bottom_padding_tip, "${bottomPadding.toInt()} dp", bottomPadding, 0f..48f, steps = 11,
+                    onChange = { bottomPadding = it }) { prefs.edit().putInt(Settings.BOTTOM_PADDING, bottomPadding.toInt()).apply() }
+                ToggleRow(R.string.show_globe, R.string.show_globe_tip, showGlobe) { showGlobe = it; save(Settings.SHOW_GLOBE, it) }
+                ToggleRow(R.string.show_language_key, R.string.show_language_key_tip, showLanguageKey, last = true) { showLanguageKey = it; save(Settings.SHOW_LANGUAGE_KEY, it) }
+            }
+            Footer(stringResource(R.string.layout_footer))
+            Spacer(Modifier.height(16.dp))
+        }
+        item {
             SectionTitle(stringResource(R.string.sec_debug))
             Card {
                 ToggleRow(R.string.diagnostics, R.string.diagnostics_tip, diagnostics, last = !diagnostics) { diagnostics = it; save(Settings.DIAGNOSTICS, it) }
@@ -233,6 +250,18 @@ private fun appLanguageName(c: android.content.Context): String {
         Switch(value, onChange, enabled = enabled)
     }
     if (!last) HorizontalDivider(Modifier.padding(start = 16.dp))
+}
+
+/** A setting with a slider; saved when the finger lifts (onDone), the value shown on the right while dragging. */
+@Composable fun SliderRow(title: Int, tip: Int, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Tip(title, tip, Modifier.weight(1f))
+            Text(valueText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(value, onChange, valueRange = range, steps = steps, onValueChangeFinished = onDone)
+    }
+    HorizontalDivider(Modifier.padding(start = 16.dp))
 }
 
 @Composable fun LinkRow(title: String, color: Color = brand, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {

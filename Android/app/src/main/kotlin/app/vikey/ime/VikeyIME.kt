@@ -114,7 +114,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
         root.setOnApplyWindowInsetsListener { v, insets ->   // keep the keys above the gesture bar
             // gesture nav: the IME's own back/switcher strip comes as captionBar, taller than the navigationBars handle
             val b = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.captionBar()).bottom else @Suppress("DEPRECATION") insets.systemWindowInsetBottom
-            v.setPadding(0, 0, 0, b); insets
+            v.setPadding(0, 0, 0, b + bottomPaddingPx); insets
         }
         keyboard = KeyboardView(this)
         keyboard.listener = this
@@ -128,6 +128,8 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
     override fun onEvaluateFullscreenMode() = false
 
     private val compact get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && resources.configuration.smallestScreenWidthDp < 600
+    /** The bottom padding setting, added under the system's own inset. */
+    private var bottomPaddingPx = 0
     private fun heightPx() = (KeyboardView.keyboardHeight(compact) * resources.displayMetrics.density).toInt()
     private fun applyHeight() {
         keyboard.layoutParams = keyboard.layoutParams.apply { height = heightPx() }
@@ -188,7 +190,11 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
         Diag.on = b(Settings.DIAGNOSTICS)
         keyboard.diagnostics = if (Diag.on) str(R.string.diag_hint) else null
         keyboard.haptics = haptics
-        keyboard.showsGlobe = if (Build.VERSION.SDK_INT >= 28) shouldOfferSwitchingToNextInputMethod() else true
+        keyboard.showsGlobe = b(Settings.SHOW_GLOBE) && (if (Build.VERSION.SDK_INT >= 28) shouldOfferSwitchingToNextInputMethod() else true)
+        keyboard.showsLanguageKey = b(Settings.SHOW_LANGUAGE_KEY)
+        KeyboardView.keyScale = Settings.keyHeight(this) / 100f
+        val pad = (Settings.bottomPadding(this) * resources.displayMetrics.density).toInt()
+        if (pad != bottomPaddingPx) { bottomPaddingPx = pad; root.requestApplyInsets() }
         applyHeight()
     }
 
@@ -248,6 +254,7 @@ class VikeyIME : InputMethodService(), KeyboardView.Listener, EmojiKeyboardView.
         root.setBackgroundColor(if (isDark) 0xFF2B2B2D.toInt() else 0xFFD1D4DA.toInt())
         keyboard.languageTitle = if (driver.language == 1) "Tiếng Việt" else "English"
         keyboard.languageShort = if (driver.language == 1) "VI" else "EN"
+        keyboard.languageSwitchTitle = if (driver.language == 1) "English" else "Tiếng Việt"
         val (title, blue) = returnTitle()
         keyboard.returnTitle = title; keyboard.returnIsBlue = blue
         emojiView?.dark = keyboard.dark

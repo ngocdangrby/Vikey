@@ -64,6 +64,11 @@ class KeyboardView(ctx: Context) : View(ctx) {
         set(v) { if (field != v) { field = v; invalidate() } }
     var languageShort = "VI"
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** The space bar while held: the language it switches to on lift ("English" while typing Vietnamese). */
+    var languageSwitchTitle = "English"
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var showsLanguageKey = true
+        set(v) { if (field != v) { field = v; rebuild() } }
     var returnTitle: String? = null      // null: the return arrow
         set(v) { if (field != v) { field = v; invalidate() } }
     var returnIsBlue = false
@@ -84,14 +89,17 @@ class KeyboardView(ctx: Context) : View(ctx) {
         /** The strip is shown when suggestions or auto-correct are on; without it the keys start right away. */
         var barOn = false
         const val BAR_H = 44f
+        /** Key height setting (1 = the system keyboard's 43 dp keys); the 11 dp between rows stays. */
+        var keyScale = 1f
         /** Emoji search: the search field and a row of results take the top instead of the strip (dp). */
         var searchTop: Float? = null
         fun diagH(compact: Boolean) = if (Diag.on) (if (compact) 30f else 40f) else 0f
         data class Metrics(val top: Float, val keyH: Float, val pitch: Float, val bottom: Float)
         fun metrics(compact: Boolean): Metrics {
-            searchTop?.let { t -> return if (compact) Metrics(t, 34f, 40f, 4f) else Metrics(t, 43f, 54f, 3f) }
+            fun m(top: Float, keyH: Float, pitch: Float, bottom: Float) = Metrics(top, keyH * keyScale, pitch - keyH + keyH * keyScale, bottom)
+            searchTop?.let { t -> return if (compact) m(t, 34f, 40f, 4f) else m(t, 43f, 54f, 3f) }
             val extra = diagH(compact) + (if (barOn) BAR_H else 0f)
-            return if (compact) Metrics(8f + extra, 34f, 40f, 4f) else Metrics(11f + extra - (if (barOn) 3f else 0f), 43f, 54f, 3f)
+            return if (compact) m(8f + extra, 34f, 40f, 4f) else m(11f + extra - (if (barOn) 3f else 0f), 43f, 54f, 3f)
         }
         /** Keyboard height in dp. */
         fun keyboardHeight(compact: Boolean): Float { val m = metrics(compact); return m.top + 3 * m.pitch + m.keyH + m.bottom }
@@ -123,6 +131,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
     private var repeatCount = 0
     private var cursorMode = false
     private var cursorAnchor = 0f
+    /** The space bar held still past the hold time: lift switches VI/EN, a slide moves the cursor instead. */
+    private var spaceHeld = false
     private var lastHaptic = 0L
     // popup + alternates
     private var popupKey: Key? = null
@@ -152,7 +162,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
         bottom.add(if (layer == Layer.LETTERS) KeyKind.Layer(Layer.NUMBERS) else KeyKind.Layer(Layer.LETTERS))
         bottom.add(KeyKind.Emoji)
         if (showsGlobe) bottom.add(KeyKind.Globe)
-        bottom.addAll(listOf(KeyKind.Language, KeyKind.Space, KeyKind.Return))
+        if (showsLanguageKey) bottom.add(KeyKind.Language)
+        bottom.addAll(listOf(KeyKind.Space, KeyKind.Return))
         return when (layer) {
             Layer.LETTERS -> listOf(chars("qwertyuiop"), chars("asdfghjkl"), listOf(KeyKind.Shift) + chars("zxcvbnm") + listOf(KeyKind.Backspace), bottom)
             Layer.NUMBERS -> listOf(chars("1234567890"), chars("-/:;()$&@\""), listOf<KeyKind>(KeyKind.Layer(Layer.SYMBOLS)) + chars(".,?!'") + listOf(KeyKind.Backspace), bottom)
@@ -249,7 +260,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         for (k in keys) {
             var bg = keyColor; var tint = fg
             if (k.kind == KeyKind.Return && returnIsBlue) { bg = Color.rgb(0, 122, 255); tint = Color.WHITE }
-            if (k.kind == KeyKind.Language) tint = brand
+            if (k.kind == KeyKind.Language || (k.kind == KeyKind.Space && spaceHeld)) tint = brand
             if (cursorMode) bg = if (dark) Color.rgb(82, 82, 82) else Color.rgb(237, 237, 237)
             if (k.pressed) bg = pressedColor
             // the 1 pt shadow under each key (black at 0.22, like iOS)
@@ -266,7 +277,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         is KeyKind.Char -> (if (shift != Shift.OFF && layer == Layer.LETTERS) kind.c.uppercase() else kind.c) to null
         KeyKind.Shift -> null to (if (shift == Shift.LOCKED) R.drawable.ic_capslock else if (shift == Shift.ON) R.drawable.ic_shift_fill else R.drawable.ic_shift)
         KeyKind.Backspace -> null to R.drawable.ic_delete
-        KeyKind.Space -> (if (cursorMode) "" else languageTitle) to null
+        KeyKind.Space -> (if (cursorMode) "" else if (spaceHeld) "⇄ $languageSwitchTitle" else languageTitle) to null
         KeyKind.Return -> if (returnTitle == null) null to R.drawable.ic_return else returnTitle to null
         KeyKind.Globe -> null to R.drawable.ic_globe
         KeyKind.Emoji -> null to R.drawable.ic_emoji
@@ -438,7 +449,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
                 val kk = k; startHold(450) { showAlternates(kk) }
             }
             KeyKind.Backspace -> { listener?.keyboardDidTap(KeyKind.Backspace); repeatCount = 0; startHold(450) { startRepeat() } }
-            KeyKind.Space -> startHold(400) { enterCursorMode(lastX) }
+            KeyKind.Space -> startHold(400) { spaceHeld = true; cursorAnchor = lastX; if (haptics) tick() }
             KeyKind.Shift -> listener?.keyboardDidTap(KeyKind.Shift)
             KeyKind.Globe -> startHold(500) { listener?.keyboardGlobeHold(); touchKey?.let { release(it) }; reset() }
             is KeyKind.Layer -> {
@@ -463,6 +474,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
     private fun moved(x: Float, y: Float) {
         lastX = x
         val current = touchKey ?: return
+        if (spaceHeld && !cursorMode) {
+            if (abs(x - cursorAnchor) > 8 * d) enterCursorMode(x) else return
+        }
         if (cursorMode) {
             val step = 9 * width / (402 * d)
             val n = ((x - cursorAnchor) / step).toInt()
@@ -496,6 +510,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
         if (cursorMode) {
             cursorMode = false
             listener?.keyboardCursorModeEnded()
+        } else if (spaceHeld) {
+            listener?.keyboardDidTap(KeyKind.Language)
         } else if (alternatesFor != null) {
             alternates.getOrNull(alternateIndex)?.let { listener?.keyboardInsertAlternate(it) }
             alternatesFor = null
@@ -512,7 +528,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
 
     private fun reset() {
         cancelHold()
-        pointerId = -1; touchKey = null; slideFromLayer = false
+        pointerId = -1; touchKey = null; slideFromLayer = false; spaceHeld = false
         popupKey = null; alternatesFor = null
         if (cursorMode) { cursorMode = false; listener?.keyboardCursorModeEnded() }
     }
@@ -526,6 +542,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
     }
 
     private fun enterCursorMode(x: Float) {
+        spaceHeld = false
         cursorMode = true
         cursorAnchor = x
         popupKey = null

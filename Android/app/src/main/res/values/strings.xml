@@ -44,6 +44,16 @@
     <string name="haptics_tip">A light tap on every key, like the system keyboard. Vikey never sends anything off your phone.</string>
     <string name="double_space">“.” shortcut</string>
     <string name="double_space_tip">Double-tap the space bar to insert a period followed by a space.</string>
+    <string name="sec_layout">Layout</string>
+    <string name="key_height">Key height</string>
+    <string name="key_height_tip">Taller or shorter keys. 100% is the size of the system keyboard.</string>
+    <string name="bottom_padding">Space below the keys</string>
+    <string name="bottom_padding_tip">Raises the keys above the bottom edge of the screen, on top of the space Android already leaves for its buttons.</string>
+    <string name="show_globe">Globe key</string>
+    <string name="show_globe_tip">The key that switches to your other keyboards. Turn it off for a wider space bar; Android\'s own keyboard button still switches keyboards.</string>
+    <string name="show_language_key">VI/EN key</string>
+    <string name="show_language_key_tip">The key that switches between Vietnamese and English. Turn it off for a wider space bar and hold the space bar to switch instead.</string>
+    <string name="layout_footer">Hold the space bar to switch between Vietnamese and English; hold and slide to move the cursor.</string>
     <string name="sec_debug">Diagnostics</string>
     <string name="diagnostics">Show timings</string>
     <string name="diagnostics_tip">Shows the time each key press takes, the number of haptics and the touches Android sends, above the keys, and writes them to a log. The log never contains what you type, only timings and the key kind (letter, space, delete…).</string>
